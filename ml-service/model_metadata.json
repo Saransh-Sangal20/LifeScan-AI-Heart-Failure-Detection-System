@@ -1,0 +1,18 @@
+{
+  "model_name": "Random Forest",
+  "metrics": {
+    "accuracy": 0.9435483870967742,
+    "recall": 0.9518950437317785,
+    "precision": 0.946376811594203,
+    "f1": 0.9491279069767442,
+    "roc_auc": 0.9857411247118755,
+    "brier_score": 0.043157563933540644
+  },
+  "best_params": {
+    "model__n_estimators": "100",
+    "model__min_samples_split": "5",
+    "model__min_samples_leaf": "2",
+    "model__max_features": "0.7",
+    "model__max_depth": "12"
+  }
+}

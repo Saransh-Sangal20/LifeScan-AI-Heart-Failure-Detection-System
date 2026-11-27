@@ -1,6 +1,13 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+let rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+if (rawApiUrl && !rawApiUrl.startsWith('http://') && !rawApiUrl.startsWith('https://')) {
+  rawApiUrl = `https://${rawApiUrl}`;
+}
+if (rawApiUrl && !rawApiUrl.endsWith('/api') && !rawApiUrl.endsWith('/api/')) {
+  rawApiUrl = `${rawApiUrl.replace(/\/+$/, '')}/api`;
+}
+const API_BASE_URL = rawApiUrl;
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -94,7 +101,7 @@ export async function getSystemHealth() {
   try {
     const response = await apiClient.get('/health');
     return response.data;
-  } catch (error) {
+  } catch {
     return {
       status: 'offline',
       backend: 'Unreachable',

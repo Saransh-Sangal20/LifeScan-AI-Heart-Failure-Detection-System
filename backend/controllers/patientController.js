@@ -6,7 +6,8 @@ const {
   generateAISummary
 } = require('../utils/clinicalLogic');
 
-const FLASK_API_URL = process.env.FLASK_API_URL || 'http://127.0.0.1:5000';
+const rawFlaskUrl = process.env.FLASK_API_URL || 'http://127.0.0.1:5000';
+const FLASK_API_URL = rawFlaskUrl.startsWith('http') ? rawFlaskUrl : `http://${rawFlaskUrl}`;
 
 /**
  * Generates a structured prediction identifier.

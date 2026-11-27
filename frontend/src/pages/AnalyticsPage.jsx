@@ -22,13 +22,26 @@ import {
   XAxis, 
   YAxis, 
   CartesianGrid, 
-  LineChart, 
-  Line, 
   AreaChart,
   Area
 } from 'recharts';
 import StatCard from '../components/StatCard';
 import { getAnalytics } from '../services/api';
+
+// Custom Chart Tooltip declared outside component to avoid re-creation during render
+const CustomTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl text-xs text-white space-y-1">
+        <p className="font-bold text-brand-300">{label || payload[0].name}</p>
+        <p className="text-slate-200">
+          Value: <strong className="font-mono text-white">{payload[0].value}</strong> {payload[0].unit || ''}
+        </p>
+      </div>
+    );
+  }
+  return null;
+};
 
 export default function AnalyticsPage() {
   const [data, setData] = useState(null);
@@ -70,21 +83,6 @@ export default function AnalyticsPage() {
     predictionsOverTime = [],
     factorPrevalence = []
   } = data || {};
-
-  // Custom Chart Tooltips
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl text-xs text-white space-y-1">
-          <p className="font-bold text-brand-300">{label || payload[0].name}</p>
-          <p className="text-slate-200">
-            Value: <strong className="font-mono text-white">{payload[0].value}</strong> {payload[0].unit || ''}
-          </p>
-        </div>
-      );
-    }
-    return null;
-  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">

@@ -6,6 +6,7 @@ Flask API for real-time patient heart disease risk prediction.
 """
 
 import os
+import sys
 import logging
 from typing import Dict, Any, Tuple
 import joblib
@@ -13,6 +14,16 @@ import numpy as np
 import pandas as pd
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+
+# Ensure local module directory is in sys.path for custom pipeline transformers
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+try:
+    import pipeline_components
+except ImportError:
+    pass
 
 # ── Logging Configuration ──────────────────────────────────────
 logging.basicConfig(
@@ -26,7 +37,7 @@ app = Flask(__name__)
 CORS(app)  # Enable Cross-Origin Resource Sharing for React/Node.js
 
 # ── Constants & Schema Definition ──────────────────────────────
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PIPELINE_FILE = os.path.join(BASE_DIR, "heart_disease_pipeline.pkl")
 MODEL_FILE = os.path.join(BASE_DIR, "heart_disease_model.pkl")
 SCALER_FILE = os.path.join(BASE_DIR, "feature_scaler.pkl")
 ENCODERS_FILE = os.path.join(BASE_DIR, "label_encoders.pkl")
@@ -66,16 +77,47 @@ NUMERIC_RULES = {
 }
 
 # ── Model & Preprocessing Artifact Loader ──────────────────────
+pipeline = None
 model = None
 scaler = None
 label_encoders = None
 artifacts_loaded = False
+active_model_info = {"name": "Unknown", "calibrated": False}
 
 
 def load_artifacts() -> bool:
-    """Load serialized model, scaler, and label encoders into memory once."""
-    global model, scaler, label_encoders, artifacts_loaded
+    """
+    Load serialized machine learning artifacts into memory.
+    Prefers the full calibrated end-to-end pipeline (heart_disease_pipeline.pkl),
+    falling back to separate model/scaler/encoder artifacts if needed.
+    """
+    global pipeline, model, scaler, label_encoders, artifacts_loaded, active_model_info
     try:
+        if os.path.exists(PIPELINE_FILE):
+            pipeline = joblib.load(PIPELINE_FILE)
+            artifacts_loaded = True
+
+            # Attempt to read model metadata if available
+            meta_path = os.path.join(BASE_DIR, "model_metadata.json")
+            if os.path.exists(meta_path):
+                try:
+                    import json
+                    with open(meta_path, "r") as f:
+                        meta = json.load(f)
+                    active_model_info = {
+                        "name": meta.get("model_name", "Tuned Calibrated Pipeline"),
+                        "calibrated": True,
+                        "metrics": meta.get("metrics", {})
+                    }
+                except Exception:
+                    active_model_info = {"name": "Tuned Calibrated Pipeline", "calibrated": True}
+            else:
+                active_model_info = {"name": "Tuned Calibrated Pipeline", "calibrated": True}
+
+            logger.info(f"Loaded calibrated end-to-end ML pipeline: {active_model_info['name']}.")
+            return True
+
+        # Fallback to separate artifacts
         if not os.path.exists(MODEL_FILE):
             raise FileNotFoundError(f"Model file not found at: {MODEL_FILE}")
         if not os.path.exists(SCALER_FILE):
@@ -86,8 +128,9 @@ def load_artifacts() -> bool:
         model = joblib.load(MODEL_FILE)
         scaler = joblib.load(SCALER_FILE)
         label_encoders = joblib.load(ENCODERS_FILE)
+        active_model_info = {"name": type(model).__name__, "calibrated": False}
         artifacts_loaded = True
-        logger.info("All ML artifacts loaded successfully.")
+        logger.info("All fallback ML artifacts loaded successfully.")
         return True
     except Exception as e:
         logger.error(f"Failed to load ML artifacts: {str(e)}", exc_info=True)
@@ -252,10 +295,11 @@ def health_check():
 
     return jsonify({
         "status": "healthy",
-        "model_loaded": model is not None,
-        "scaler_loaded": scaler is not None,
-        "encoders_loaded": label_encoders is not None,
-        "model_type": type(model).__name__
+        "pipeline_loaded": pipeline is not None,
+        "model_loaded": (pipeline is not None) or (model is not None),
+        "model_name": active_model_info.get("name", "Unknown"),
+        "calibrated": active_model_info.get("calibrated", False),
+        "metrics": active_model_info.get("metrics", {})
     }), 200
 
 
@@ -272,7 +316,8 @@ def predict():
     {
       "prediction": 1,
       "risk_category": "High Risk",
-      "risk_percentage": 91.4
+      "risk_percentage": 91.4,
+      "model_used": "Random Forest"
     }
     """
     # Verify model artifact readiness
@@ -313,27 +358,31 @@ def predict():
     if not is_valid:
         return jsonify(error_response), 400
 
-    # Preprocessing and Model Inference
+    # Inference execution
     try:
-        scaled_features = preprocess_input(sanitized_data)
-
-        # Binary prediction (0 = No Disease, 1 = Disease)
-        prediction = int(model.predict(scaled_features)[0])
-
-        # Risk probability calculation
-        if hasattr(model, "predict_proba"):
-            prob_positive = float(model.predict_proba(scaled_features)[0][1])
+        if pipeline is not None:
+            # End-to-end calibrated pipeline takes raw canonical features DataFrame
+            input_df = pd.DataFrame([sanitized_data])[FEATURE_ORDER]
+            prediction = int(pipeline.predict(input_df)[0])
+            prob_positive = float(pipeline.predict_proba(input_df)[0][1])
             risk_percentage = round(prob_positive * 100, 1)
         else:
-            # Fallback for models without predict_proba
-            risk_percentage = 100.0 if prediction == 1 else 0.0
+            # Fallback for separate legacy model/scaler/encoder artifacts
+            scaled_features = preprocess_input(sanitized_data)
+            prediction = int(model.predict(scaled_features)[0])
+            if hasattr(model, "predict_proba"):
+                prob_positive = float(model.predict_proba(scaled_features)[0][1])
+                risk_percentage = round(prob_positive * 100, 1)
+            else:
+                risk_percentage = 100.0 if prediction == 1 else 0.0
 
         risk_category = determine_risk_category(risk_percentage)
 
         response = {
             "prediction": prediction,
             "risk_category": risk_category,
-            "risk_percentage": risk_percentage
+            "risk_percentage": risk_percentage,
+            "model_used": active_model_info.get("name", "Calibrated Pipeline")
         }
 
         return jsonify(response), 200

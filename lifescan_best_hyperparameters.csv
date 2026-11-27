@@ -1,0 +1,6 @@
+Model,Best parameters
+Random Forest,"{""model__n_estimators"": 100, ""model__min_samples_split"": 5, ""model__min_samples_leaf"": 1, ""model__max_features"": 0.7, ""model__max_depth"": null}"
+XGBoost,"{""model__subsample"": 1.0, ""model__reg_lambda"": 5, ""model__n_estimators"": 200, ""model__max_depth"": 4, ""model__learning_rate"": 0.1, ""model__colsample_bytree"": 1.0}"
+MLP,"{""model__learning_rate_init"": 0.005, ""model__hidden_layer_sizes"": [32, 16], ""model__alpha"": 0.001, ""model__activation"": ""tanh""}"
+RBF-SVM,"{""model__gamma"": ""auto"", ""model__C"": 35.93813663804626}"
+Logistic Regression,"{""model__penalty"": ""l2"", ""model__C"": 0.06951927961775606}"

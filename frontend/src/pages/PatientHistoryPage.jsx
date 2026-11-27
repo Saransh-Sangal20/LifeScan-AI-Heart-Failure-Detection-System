@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Eye, Trash2, UserPlus } from 'lucide-react';
 import { getPatients, deletePatient } from '../services/api';
@@ -13,7 +13,7 @@ export default function PatientHistoryPage() {
   const [deleteModalId, setDeleteModalId] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const fetchPatients = async () => {
+  const fetchPatients = useCallback(async () => {
     try {
       setLoading(true);
       const res = await getPatients({ search, sort });
@@ -51,14 +51,14 @@ export default function PatientHistoryPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, sort]);
 
   useEffect(() => {
     const delayDebounce = setTimeout(() => {
       fetchPatients();
     }, 200);
     return () => clearTimeout(delayDebounce);
-  }, [search, sort]);
+  }, [fetchPatients]);
 
   const handleDelete = async (id) => {
     try {

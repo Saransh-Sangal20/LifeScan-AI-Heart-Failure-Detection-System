@@ -14,33 +14,42 @@ export default function DashboardPage() {
     lowRiskCount: SAMPLE_PATIENTS.filter(p => p.risk_category === 'Low Risk').length
   });
   const [recentPatients, setRecentPatients] = useState(SAMPLE_PATIENTS.slice(0, 8));
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [deleteModalId, setDeleteModalId] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const loadDashboardData = async () => {
-    try {
-      setLoading(true);
-      const [analyticsRes, patientsRes] = await Promise.all([
-        getAnalytics().catch(() => null),
-        getPatients({ sort: 'newest' }).catch(() => null)
-      ]);
-
-      if (analyticsRes && analyticsRes.data && analyticsRes.data.totalPatients > 0) {
-        setAnalytics(analyticsRes.data);
-      }
-      if (patientsRes && patientsRes.data && patientsRes.data.length > 0) {
-        setRecentPatients(patientsRes.data.slice(0, 8));
-      }
-    } catch (err) {
-      console.warn('API error, using Indian sample data for dashboard display:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    let isMounted = true;
+
+    async function loadDashboardData() {
+      try {
+        const [analyticsRes, patientsRes] = await Promise.all([
+          getAnalytics().catch(() => null),
+          getPatients({ sort: 'newest' }).catch(() => null)
+        ]);
+
+        if (!isMounted) return;
+
+        if (analyticsRes && analyticsRes.data && analyticsRes.data.totalPatients > 0) {
+          setAnalytics(analyticsRes.data);
+        }
+        if (patientsRes && patientsRes.data && patientsRes.data.length > 0) {
+          setRecentPatients(patientsRes.data.slice(0, 8));
+        }
+      } catch (err) {
+        console.warn('API error, using Indian sample data for dashboard display:', err);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
     loadDashboardData();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleDelete = async (id) => {

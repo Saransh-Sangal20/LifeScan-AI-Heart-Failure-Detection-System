@@ -7,9 +7,7 @@ import {
   Cpu, 
   FileText, 
   Database, 
-  Activity, 
-  History, 
-  CheckCircle2 
+  History 
 } from 'lucide-react';
 
 export default function LandingPage() {
