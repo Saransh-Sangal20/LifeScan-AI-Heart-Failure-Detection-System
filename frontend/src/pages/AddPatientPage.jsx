@@ -51,19 +51,19 @@ export default function AddPatientPage() {
     },
     moderateRisk: {
       name: 'Amit Patel',
-      age: 48,
+      age: 55,
       gender: 'M',
       contact: '9734567890',
       height: 172,
       weight: 74,
       ChestPainType: 'NAP',
-      RestingBP: 128,
-      Cholesterol: 235,
+      RestingBP: 132,
+      Cholesterol: 238,
       FastingBS: 0,
       RestingECG: 'Normal',
       MaxHR: 140,
       ExerciseAngina: 'N',
-      Oldpeak: 0.9,
+      Oldpeak: 1.0,
       ST_Slope: 'Flat'
     },
     lowRisk: {
